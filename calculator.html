@@ -1,0 +1,887 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ultra Calculator</title>
+  <style>
+    /* ── Reset & Base ── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(135deg, #0f0c29, #302b63, #24243e);
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      overflow-x: hidden;
+    }
+
+    /* ── Animated background orbs ── */
+    body::before, body::after {
+      content: '';
+      position: fixed;
+      border-radius: 50%;
+      filter: blur(80px);
+      opacity: 0.35;
+      animation: drift 12s ease-in-out infinite alternate;
+      pointer-events: none;
+    }
+    body::before {
+      width: 500px; height: 500px;
+      background: radial-gradient(circle, #a855f7, #6366f1);
+      top: -150px; left: -150px;
+    }
+    body::after {
+      width: 400px; height: 400px;
+      background: radial-gradient(circle, #ec4899, #f97316);
+      bottom: -120px; right: -120px;
+      animation-delay: -6s;
+    }
+    @keyframes drift {
+      from { transform: translate(0, 0) scale(1); }
+      to   { transform: translate(60px, 40px) scale(1.15); }
+    }
+
+    /* ── Main card ── */
+    .card {
+      width: 420px;
+      background: rgba(255, 255, 255, 0.07);
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: 28px;
+      padding: 28px 24px 32px;
+      box-shadow: 0 32px 64px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.12);
+      position: relative;
+      z-index: 1;
+    }
+
+    /* ── App title ── */
+    .app-title {
+      text-align: center;
+      font-size: 1.05rem;
+      font-weight: 700;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      background: linear-gradient(90deg, #a855f7, #ec4899, #f97316);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 20px;
+    }
+
+    /* ── Tab bar ── */
+    .tabs {
+      display: flex;
+      background: rgba(255,255,255,0.06);
+      border-radius: 14px;
+      padding: 4px;
+      margin-bottom: 22px;
+      gap: 4px;
+    }
+    .tab-btn {
+      flex: 1;
+      padding: 9px 4px;
+      border: none;
+      background: transparent;
+      color: rgba(255,255,255,0.5);
+      font-size: 0.78rem;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      border-radius: 11px;
+      cursor: pointer;
+      transition: all 0.25s;
+    }
+    .tab-btn.active {
+      background: linear-gradient(135deg, #a855f7, #6366f1);
+      color: #fff;
+      box-shadow: 0 4px 16px rgba(168, 85, 247, 0.45);
+    }
+    .tab-btn:hover:not(.active) { color: rgba(255,255,255,0.8); }
+
+    /* ── Panels ── */
+    .panel { display: none; }
+    .panel.active { display: block; }
+
+    /* ════════════════════════════
+       NORMAL & SCIENTIFIC SHARED
+    ════════════════════════════ */
+    .display-wrap {
+      background: rgba(0,0,0,0.35);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 16px;
+      padding: 16px 18px 12px;
+      margin-bottom: 16px;
+      min-height: 90px;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      align-items: flex-end;
+      gap: 4px;
+    }
+    .display-expr {
+      font-size: 0.82rem;
+      color: rgba(255,255,255,0.4);
+      min-height: 18px;
+      word-break: break-all;
+      text-align: right;
+    }
+    .display-main {
+      font-size: 2.4rem;
+      font-weight: 300;
+      color: #fff;
+      letter-spacing: -0.02em;
+      word-break: break-all;
+      text-align: right;
+    }
+    .display-main.small-text { font-size: 1.6rem; }
+
+    /* ── Button grid ── */
+    .btn-grid {
+      display: grid;
+      gap: 10px;
+    }
+    .normal-grid { grid-template-columns: repeat(4, 1fr); }
+    .sci-grid    { grid-template-columns: repeat(5, 1fr); }
+
+    /* ── Calc button base ── */
+    .btn {
+      border: none;
+      border-radius: 13px;
+      padding: 0;
+      height: 56px;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      position: relative;
+      overflow: hidden;
+      transition: transform 0.1s, box-shadow 0.1s;
+      outline: none;
+    }
+    .btn:active { transform: scale(0.93); }
+    .btn::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: rgba(255,255,255,0);
+      transition: background 0.15s;
+    }
+    .btn:hover::after { background: rgba(255,255,255,0.08); }
+
+    /* Number buttons */
+    .btn-num {
+      background: rgba(255,255,255,0.1);
+      color: #fff;
+      border: 1px solid rgba(255,255,255,0.1);
+    }
+    /* Operator buttons */
+    .btn-op {
+      background: linear-gradient(135deg, #a855f7cc, #6366f1cc);
+      color: #fff;
+      border: 1px solid rgba(168,85,247,0.3);
+    }
+    /* Action (=) */
+    .btn-eq {
+      background: linear-gradient(135deg, #f97316, #ec4899);
+      color: #fff;
+      border: none;
+      box-shadow: 0 4px 18px rgba(249,115,22,0.45);
+    }
+    /* Clear / utility */
+    .btn-util {
+      background: rgba(255,255,255,0.06);
+      color: rgba(255,255,255,0.8);
+      border: 1px solid rgba(255,255,255,0.1);
+    }
+    /* Scientific function */
+    .btn-fn {
+      background: rgba(99,102,241,0.25);
+      color: #c4b5fd;
+      border: 1px solid rgba(99,102,241,0.3);
+      font-size: 0.78rem;
+      height: 48px;
+    }
+    .btn-fn:hover::after { background: rgba(255,255,255,0.1); }
+
+    /* Zero button spans 2 columns in normal calc */
+    .span2 { grid-column: span 2; }
+
+    /* ════════════════════════════
+       DATE CALCULATOR
+    ════════════════════════════ */
+    .date-section {
+      background: rgba(0,0,0,0.25);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 16px;
+      padding: 18px;
+      margin-bottom: 14px;
+    }
+    .date-section h3 {
+      font-size: 0.75rem;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: #a855f7;
+      margin-bottom: 12px;
+    }
+
+    label {
+      display: block;
+      font-size: 0.75rem;
+      color: rgba(255,255,255,0.5);
+      margin-bottom: 5px;
+      letter-spacing: 0.04em;
+    }
+    input[type="date"], input[type="number"], select {
+      width: 100%;
+      padding: 10px 12px;
+      background: rgba(255,255,255,0.07);
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 10px;
+      color: #fff;
+      font-size: 0.9rem;
+      outline: none;
+      transition: border-color 0.2s;
+      margin-bottom: 10px;
+      font-family: inherit;
+    }
+    input[type="date"]::-webkit-calendar-picker-indicator {
+      filter: invert(1) opacity(0.5);
+      cursor: pointer;
+    }
+    input:focus, select:focus {
+      border-color: #a855f7;
+      box-shadow: 0 0 0 3px rgba(168,85,247,0.2);
+    }
+    select option { background: #302b63; color: #fff; }
+
+    .date-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+    .btn-date-calc {
+      width: 100%;
+      padding: 13px;
+      border: none;
+      border-radius: 13px;
+      background: linear-gradient(135deg, #a855f7, #6366f1);
+      color: #fff;
+      font-size: 0.95rem;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      cursor: pointer;
+      transition: opacity 0.2s, transform 0.1s;
+      box-shadow: 0 4px 18px rgba(168,85,247,0.4);
+    }
+    .btn-date-calc:hover { opacity: 0.9; }
+    .btn-date-calc:active { transform: scale(0.98); }
+
+    .date-result {
+      background: rgba(0,0,0,0.3);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 14px;
+      padding: 16px;
+      min-height: 70px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+    .date-result .res-label {
+      font-size: 0.72rem;
+      color: rgba(255,255,255,0.4);
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+    }
+    .date-result .res-value {
+      font-size: 1.5rem;
+      font-weight: 300;
+      color: #fff;
+      text-align: center;
+    }
+    .date-result .res-sub {
+      font-size: 0.78rem;
+      color: #a855f7;
+    }
+
+    /* ── Error shake ── */
+    @keyframes shake {
+      0%,100% { transform: translateX(0); }
+      20%,60%  { transform: translateX(-6px); }
+      40%,80%  { transform: translateX(6px); }
+    }
+    .shake { animation: shake 0.35s ease; }
+
+    /* ── Ripple on press ── */
+    .ripple {
+      position: absolute;
+      border-radius: 50%;
+      width: 60px; height: 60px;
+      background: rgba(255,255,255,0.25);
+      transform: scale(0);
+      animation: rippleAnim 0.4s linear;
+      pointer-events: none;
+    }
+    @keyframes rippleAnim {
+      to { transform: scale(3); opacity: 0; }
+    }
+
+    /* scrollbar */
+    ::-webkit-scrollbar { width: 4px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #a855f7; border-radius: 4px; }
+  </style>
+</head>
+<body>
+
+<div class="card">
+  <div class="app-title">⚡ Ultra Calculator</div>
+
+  <!-- ── Tabs ── -->
+  <div class="tabs">
+    <button class="tab-btn active" onclick="switchTab('normal', this)">Normal</button>
+    <button class="tab-btn"        onclick="switchTab('sci',    this)">Scientific</button>
+    <button class="tab-btn"        onclick="switchTab('date',   this)">Date Calc</button>
+  </div>
+
+  <!-- ══════════════════════════════════
+       PANEL 1 – NORMAL CALCULATOR
+  ══════════════════════════════════ -->
+  <div id="panel-normal" class="panel active">
+    <div class="display-wrap" id="norm-display-wrap">
+      <div class="display-expr" id="norm-expr"></div>
+      <div class="display-main" id="norm-main">0</div>
+    </div>
+
+    <div class="btn-grid normal-grid">
+      <!-- Row 1 -->
+      <button class="btn btn-util" onclick="normAction('clear')">AC</button>
+      <button class="btn btn-util" onclick="normAction('sign')">+/−</button>
+      <button class="btn btn-util" onclick="normAction('percent')">%</button>
+      <button class="btn btn-op"   onclick="normOp('/')">÷</button>
+
+      <!-- Row 2 -->
+      <button class="btn btn-num" onclick="normDigit('7')">7</button>
+      <button class="btn btn-num" onclick="normDigit('8')">8</button>
+      <button class="btn btn-num" onclick="normDigit('9')">9</button>
+      <button class="btn btn-op"  onclick="normOp('*')">×</button>
+
+      <!-- Row 3 -->
+      <button class="btn btn-num" onclick="normDigit('4')">4</button>
+      <button class="btn btn-num" onclick="normDigit('5')">5</button>
+      <button class="btn btn-num" onclick="normDigit('6')">6</button>
+      <button class="btn btn-op"  onclick="normOp('-')">−</button>
+
+      <!-- Row 4 -->
+      <button class="btn btn-num" onclick="normDigit('1')">1</button>
+      <button class="btn btn-num" onclick="normDigit('2')">2</button>
+      <button class="btn btn-num" onclick="normDigit('3')">3</button>
+      <button class="btn btn-op"  onclick="normOp('+')">+</button>
+
+      <!-- Row 5 -->
+      <button class="btn btn-num span2" onclick="normDigit('0')">0</button>
+      <button class="btn btn-num"       onclick="normDot()">.</button>
+      <button class="btn btn-eq"        onclick="normEquals()">=</button>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════
+       PANEL 2 – SCIENTIFIC CALCULATOR
+  ══════════════════════════════════ -->
+  <div id="panel-sci" class="panel">
+    <div class="display-wrap" id="sci-display-wrap">
+      <div class="display-expr" id="sci-expr"></div>
+      <div class="display-main" id="sci-main">0</div>
+    </div>
+
+    <div class="btn-grid sci-grid">
+      <!-- Row 1: functions -->
+      <button class="btn btn-fn" onclick="sciFn('sin')">sin</button>
+      <button class="btn btn-fn" onclick="sciFn('cos')">cos</button>
+      <button class="btn btn-fn" onclick="sciFn('tan')">tan</button>
+      <button class="btn btn-fn" onclick="sciFn('log')">log</button>
+      <button class="btn btn-fn" onclick="sciFn('ln')">ln</button>
+
+      <!-- Row 2: functions -->
+      <button class="btn btn-fn" onclick="sciFn('sqrt')">√</button>
+      <button class="btn btn-fn" onclick="sciFn('sq')">x²</button>
+      <button class="btn btn-fn" onclick="sciFn('inv')">1/x</button>
+      <button class="btn btn-fn" onclick="sciFn('pi')">π</button>
+      <button class="btn btn-fn" onclick="sciFn('e')">e</button>
+
+      <!-- Row 3: functions + util -->
+      <button class="btn btn-fn"   onclick="sciFn('pow')">xʸ</button>
+      <button class="btn btn-fn"   onclick="sciFn('abs')">|x|</button>
+      <button class="btn btn-fn"   onclick="sciFn('fact')">n!</button>
+      <button class="btn btn-util" onclick="sciAction('backspace')">⌫</button>
+      <button class="btn btn-util" onclick="sciAction('clear')">AC</button>
+
+      <!-- Row 4 -->
+      <button class="btn btn-num" onclick="sciDigit('7')">7</button>
+      <button class="btn btn-num" onclick="sciDigit('8')">8</button>
+      <button class="btn btn-num" onclick="sciDigit('9')">9</button>
+      <button class="btn btn-op"  onclick="sciOp('/')">÷</button>
+      <button class="btn btn-op"  onclick="sciOp('%')">mod</button>
+
+      <!-- Row 5 -->
+      <button class="btn btn-num" onclick="sciDigit('4')">4</button>
+      <button class="btn btn-num" onclick="sciDigit('5')">5</button>
+      <button class="btn btn-num" onclick="sciDigit('6')">6</button>
+      <button class="btn btn-op"  onclick="sciOp('*')">×</button>
+      <button class="btn btn-util" onclick="sciParens('(')">(</button>
+
+      <!-- Row 6 -->
+      <button class="btn btn-num" onclick="sciDigit('1')">1</button>
+      <button class="btn btn-num" onclick="sciDigit('2')">2</button>
+      <button class="btn btn-num" onclick="sciDigit('3')">3</button>
+      <button class="btn btn-op"  onclick="sciOp('-')">−</button>
+      <button class="btn btn-util" onclick="sciParens(')')">)</button>
+
+      <!-- Row 7 -->
+      <button class="btn btn-num" onclick="sciDigit('0')">0</button>
+      <button class="btn btn-num" onclick="sciDot()">.</button>
+      <button class="btn btn-fn"  onclick="sciFn('EE')">EE</button>
+      <button class="btn btn-op"  onclick="sciOp('+')">+</button>
+      <button class="btn btn-eq"  onclick="sciEquals()">=</button>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════
+       PANEL 3 – DATE CALCULATOR
+  ══════════════════════════════════ -->
+  <div id="panel-date" class="panel">
+
+    <!-- Section A: Difference between two dates -->
+    <div class="date-section">
+      <h3>📅 Date Difference</h3>
+      <div class="date-row">
+        <div>
+          <label>Start Date</label>
+          <input type="date" id="date-start" />
+        </div>
+        <div>
+          <label>End Date</label>
+          <input type="date" id="date-end" />
+        </div>
+      </div>
+      <button class="btn-date-calc" onclick="calcDateDiff()">Calculate Difference</button>
+      <div class="date-result" id="date-diff-result" style="margin-top:12px;">
+        <span class="res-label">Result will appear here</span>
+      </div>
+    </div>
+
+    <!-- Section B: Add / Subtract days from a date -->
+    <div class="date-section">
+      <h3>➕➖ Add / Subtract Days</h3>
+      <label>Base Date</label>
+      <input type="date" id="date-base" />
+      <div class="date-row">
+        <div>
+          <label>Days</label>
+          <input type="number" id="date-days" placeholder="e.g. 30" min="0" />
+        </div>
+        <div>
+          <label>Operation</label>
+          <select id="date-op">
+            <option value="add">Add (+)</option>
+            <option value="sub">Subtract (−)</option>
+          </select>
+        </div>
+      </div>
+      <button class="btn-date-calc" onclick="calcDateAddSub()">Calculate New Date</button>
+      <div class="date-result" id="date-addSub-result" style="margin-top:12px;">
+        <span class="res-label">Result will appear here</span>
+      </div>
+    </div>
+
+  </div><!-- /panel-date -->
+</div><!-- /card -->
+
+<script>
+/* ════════════════════════════════════════
+   TAB SWITCHER
+════════════════════════════════════════ */
+function switchTab(name, btn) {
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('panel-' + name).classList.add('active');
+  btn.classList.add('active');
+}
+
+/* ── Ripple effect helper ── */
+function addRipple(el) {
+  const r = document.createElement('span');
+  r.className = 'ripple';
+  r.style.left = (el.offsetWidth  / 2 - 30) + 'px';
+  r.style.top  = (el.offsetHeight / 2 - 30) + 'px';
+  el.appendChild(r);
+  setTimeout(() => r.remove(), 400);
+}
+document.querySelectorAll('.btn, .btn-date-calc').forEach(b => {
+  b.addEventListener('click', () => addRipple(b));
+});
+
+/* ════════════════════════════════════════
+   NORMAL CALCULATOR
+════════════════════════════════════════ */
+const normState = {
+  current: '0',
+  stored: null,
+  operator: null,
+  justEqualed: false,
+  expr: ''
+};
+
+function normUpdateDisplay() {
+  const main = document.getElementById('norm-main');
+  const expr = document.getElementById('norm-expr');
+  main.textContent = normState.current;
+  main.className = 'display-main' + (normState.current.length > 10 ? ' small-text' : '');
+  expr.textContent = normState.expr;
+}
+
+function normDigit(d) {
+  if (normState.justEqualed) {
+    normState.current = d;
+    normState.justEqualed = false;
+  } else {
+    normState.current = normState.current === '0' ? d : normState.current + d;
+  }
+  normUpdateDisplay();
+}
+
+function normDot() {
+  if (normState.justEqualed) { normState.current = '0.'; normState.justEqualed = false; }
+  else if (!normState.current.includes('.')) normState.current += '.';
+  normUpdateDisplay();
+}
+
+function normOp(op) {
+  const val = parseFloat(normState.current);
+  if (normState.stored !== null && !normState.justEqualed) {
+    normState.current = String(compute(normState.stored, val, normState.operator));
+  }
+  normState.stored = parseFloat(normState.current);
+  normState.operator = op;
+  normState.justEqualed = false;
+  const symbols = { '/': '÷', '*': '×', '-': '−', '+': '+' };
+  normState.expr = normState.stored + ' ' + (symbols[op] || op);
+  normUpdateDisplay();
+  normState.current = '0';
+}
+
+function normEquals() {
+  if (normState.stored === null || normState.operator === null) return;
+  const a = normState.stored, b = parseFloat(normState.current);
+  const symbols = { '/': '÷', '*': '×', '-': '−', '+': '+' };
+  normState.expr = a + ' ' + (symbols[normState.operator] || normState.operator) + ' ' + b + ' =';
+  const result = compute(a, b, normState.operator);
+  if (result === 'Error') {
+    normState.current = 'Error';
+    shakeDisplay('norm-display-wrap');
+  } else {
+    normState.current = formatNum(result);
+  }
+  normState.stored = null;
+  normState.operator = null;
+  normState.justEqualed = true;
+  normUpdateDisplay();
+}
+
+function normAction(action) {
+  if (action === 'clear') {
+    normState.current = '0'; normState.stored = null;
+    normState.operator = null; normState.justEqualed = false; normState.expr = '';
+  } else if (action === 'sign') {
+    normState.current = String(-parseFloat(normState.current));
+  } else if (action === 'percent') {
+    normState.current = String(parseFloat(normState.current) / 100);
+  }
+  normUpdateDisplay();
+}
+
+/* ════════════════════════════════════════
+   SCIENTIFIC CALCULATOR
+════════════════════════════════════════ */
+const sciState = {
+  current: '0',
+  expr: '',
+  stored: null,
+  operator: null,
+  justEqualed: false,
+  pendingPow: false
+};
+
+function sciUpdateDisplay() {
+  const main = document.getElementById('sci-main');
+  const expr = document.getElementById('sci-expr');
+  main.textContent = sciState.current;
+  main.className = 'display-main' + (sciState.current.length > 12 ? ' small-text' : '');
+  expr.textContent = sciState.expr;
+}
+
+function sciDigit(d) {
+  if (sciState.justEqualed) { sciState.current = d; sciState.justEqualed = false; }
+  else sciState.current = sciState.current === '0' ? d : sciState.current + d;
+  sciUpdateDisplay();
+}
+
+function sciDot() {
+  if (sciState.justEqualed) { sciState.current = '0.'; sciState.justEqualed = false; }
+  else if (!sciState.current.includes('.')) sciState.current += '.';
+  sciUpdateDisplay();
+}
+
+function sciOp(op) {
+  const val = parseFloat(sciState.current);
+  if (sciState.stored !== null && !sciState.justEqualed) {
+    sciState.current = String(compute(sciState.stored, val, sciState.operator));
+  }
+  sciState.stored = parseFloat(sciState.current);
+  sciState.operator = op;
+  sciState.justEqualed = false;
+  const symbols = { '/': '÷', '*': '×', '-': '−', '+': '+', '%': 'mod' };
+  sciState.expr = sciState.stored + ' ' + (symbols[op] || op);
+  sciUpdateDisplay();
+  sciState.current = '0';
+}
+
+function sciEquals() {
+  if (sciState.stored === null || sciState.operator === null) return;
+  const a = sciState.stored, b = parseFloat(sciState.current);
+  const symbols = { '/': '÷', '*': '×', '-': '−', '+': '+', '%': 'mod' };
+  sciState.expr = a + ' ' + (symbols[sciState.operator] || sciState.operator) + ' ' + b + ' =';
+  const result = compute(a, b, sciState.operator);
+  if (result === 'Error') {
+    sciState.current = 'Error';
+    shakeDisplay('sci-display-wrap');
+  } else {
+    sciState.current = formatNum(result);
+  }
+  sciState.stored = null;
+  sciState.operator = null;
+  sciState.justEqualed = true;
+  sciUpdateDisplay();
+}
+
+function sciAction(action) {
+  if (action === 'clear') {
+    sciState.current = '0'; sciState.stored = null;
+    sciState.operator = null; sciState.justEqualed = false; sciState.expr = '';
+  } else if (action === 'backspace') {
+    if (sciState.current.length > 1) sciState.current = sciState.current.slice(0, -1);
+    else sciState.current = '0';
+  }
+  sciUpdateDisplay();
+}
+
+function sciParens(p) {
+  // Simple append to expression — for parenthesis input support
+  if (p === '(') {
+    sciState.expr += ' (';
+  } else {
+    sciState.expr += ')';
+  }
+  sciUpdateDisplay();
+}
+
+function sciFn(fn) {
+  const val = parseFloat(sciState.current);
+  let result;
+  let label = '';
+  switch (fn) {
+    case 'sin':  result = Math.sin(toRad(val)); label = 'sin('+val+')'; break;
+    case 'cos':  result = Math.cos(toRad(val)); label = 'cos('+val+')'; break;
+    case 'tan':
+      if (Math.abs(Math.cos(toRad(val))) < 1e-10) { result = 'Error'; }
+      else { result = Math.tan(toRad(val)); }
+      label = 'tan('+val+')'; break;
+    case 'log':
+      result = val > 0 ? Math.log10(val) : 'Error';
+      label = 'log('+val+')'; break;
+    case 'ln':
+      result = val > 0 ? Math.log(val) : 'Error';
+      label = 'ln('+val+')'; break;
+    case 'sqrt':
+      result = val >= 0 ? Math.sqrt(val) : 'Error';
+      label = '√('+val+')'; break;
+    case 'sq':   result = val * val;          label = val+'²'; break;
+    case 'inv':
+      result = val !== 0 ? 1 / val : 'Error';
+      label = '1/('+val+')'; break;
+    case 'pi':   result = Math.PI;            label = 'π'; break;
+    case 'e':    result = Math.E;             label = 'e'; break;
+    case 'pow':
+      sciState.stored = val;
+      sciState.operator = 'pow';
+      sciState.expr = val + ' ^ ';
+      sciState.current = '0';
+      sciUpdateDisplay();
+      return;
+    case 'abs':  result = Math.abs(val);      label = '|'+val+'|'; break;
+    case 'fact':
+      result = factorial(val);
+      label = val + '!'; break;
+    case 'EE':
+      sciState.current += 'e';
+      sciUpdateDisplay();
+      return;
+  }
+  sciState.expr = label + ' =';
+  if (result === 'Error') {
+    sciState.current = 'Error';
+    shakeDisplay('sci-display-wrap');
+  } else {
+    sciState.current = formatNum(result);
+  }
+  sciState.justEqualed = true;
+  sciUpdateDisplay();
+}
+
+/* ════════════════════════════════════════
+   DATE CALCULATOR
+════════════════════════════════════════ */
+function calcDateDiff() {
+  const s = document.getElementById('date-start').value;
+  const e = document.getElementById('date-end').value;
+  const res = document.getElementById('date-diff-result');
+
+  if (!s || !e) {
+    res.innerHTML = '<span class="res-label" style="color:#f97316">Please select both dates.</span>';
+    return;
+  }
+
+  const d1 = new Date(s), d2 = new Date(e);
+  const diffMs   = Math.abs(d2 - d1);
+  const diffDays = Math.floor(diffMs / 86400000);
+  const diffWeeks = Math.floor(diffDays / 7);
+  const diffMonths = monthDiff(d1, d2);
+  const diffYears  = Math.floor(Math.abs(diffMonths) / 12);
+  const remMonths  = Math.abs(diffMonths) % 12;
+  const direction  = d2 >= d1 ? 'later' : 'earlier';
+  const endLabel   = d2 >= d1
+    ? formatDateLabel(d2) + ' is <span style="color:#a855f7">' + direction + '</span>'
+    : formatDateLabel(d2) + ' is <span style="color:#f97316">' + direction + '</span>';
+
+  res.innerHTML = `
+    <span class="res-label">Date Difference</span>
+    <span class="res-value">${diffDays} days</span>
+    <span class="res-sub">${diffWeeks} weeks · ${diffYears}y ${remMonths}m · ${endLabel}</span>
+  `;
+}
+
+function calcDateAddSub() {
+  const base = document.getElementById('date-base').value;
+  const days = parseInt(document.getElementById('date-days').value);
+  const op   = document.getElementById('date-op').value;
+  const res  = document.getElementById('date-addSub-result');
+
+  if (!base || isNaN(days)) {
+    res.innerHTML = '<span class="res-label" style="color:#f97316">Please fill in both fields.</span>';
+    return;
+  }
+
+  const d = new Date(base);
+  const delta = op === 'add' ? days : -days;
+  d.setDate(d.getDate() + delta);
+
+  const opts = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
+  const label = d.toLocaleDateString(undefined, opts);
+  const symbol = op === 'add' ? '+ ' : '− ';
+
+  res.innerHTML = `
+    <span class="res-label">${formatDateLabel(new Date(base))} ${symbol} ${days} days</span>
+    <span class="res-value">${label}</span>
+    <span class="res-sub">${d.toISOString().slice(0,10)}</span>
+  `;
+}
+
+/* ════════════════════════════════════════
+   SHARED HELPERS
+════════════════════════════════════════ */
+function compute(a, b, op) {
+  switch (op) {
+    case '+': return a + b;
+    case '-': return a - b;
+    case '*': return a * b;
+    case '/': return b === 0 ? 'Error' : a / b;
+    case '%': return b === 0 ? 'Error' : a % b;
+    case 'pow': return Math.pow(a, b);
+  }
+  return 'Error';
+}
+
+function formatNum(n) {
+  if (typeof n !== 'number' || !isFinite(n)) return 'Error';
+  // Trim floating point noise
+  const s = parseFloat(n.toPrecision(12));
+  return String(s);
+}
+
+function toRad(deg) { return deg * Math.PI / 180; }
+
+function factorial(n) {
+  n = Math.floor(n);
+  if (n < 0 || n > 170) return 'Error';
+  if (n === 0 || n === 1) return 1;
+  let r = 1;
+  for (let i = 2; i <= n; i++) r *= i;
+  return r;
+}
+
+function monthDiff(a, b) {
+  return (b.getFullYear() - a.getFullYear()) * 12 + (b.getMonth() - a.getMonth());
+}
+
+function formatDateLabel(d) {
+  return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+}
+
+function shakeDisplay(id) {
+  const el = document.getElementById(id);
+  el.classList.add('shake');
+  setTimeout(() => el.classList.remove('shake'), 400);
+}
+
+/* ── Keyboard support for Normal calc ── */
+document.addEventListener('keydown', e => {
+  const panel = document.querySelector('.panel.active');
+  if (!panel) return;
+  const id = panel.id;
+  if (id === 'panel-normal') {
+    if (e.key >= '0' && e.key <= '9') normDigit(e.key);
+    else if (e.key === '.') normDot();
+    else if (e.key === '+') normOp('+');
+    else if (e.key === '-') normOp('-');
+    else if (e.key === '*') normOp('*');
+    else if (e.key === '/') { e.preventDefault(); normOp('/'); }
+    else if (e.key === 'Enter' || e.key === '=') normEquals();
+    else if (e.key === 'Escape') normAction('clear');
+    else if (e.key === 'Backspace') {
+      if (normState.current.length > 1) normState.current = normState.current.slice(0,-1);
+      else normState.current = '0';
+      normUpdateDisplay();
+    }
+  } else if (id === 'panel-sci') {
+    if (e.key >= '0' && e.key <= '9') sciDigit(e.key);
+    else if (e.key === '.') sciDot();
+    else if (e.key === '+') sciOp('+');
+    else if (e.key === '-') sciOp('-');
+    else if (e.key === '*') sciOp('*');
+    else if (e.key === '/') { e.preventDefault(); sciOp('/'); }
+    else if (e.key === 'Enter' || e.key === '=') sciEquals();
+    else if (e.key === 'Escape') sciAction('clear');
+    else if (e.key === 'Backspace') sciAction('backspace');
+  }
+});
+
+/* ── Set today's date as default ── */
+(function setDefaults() {
+  const today = new Date().toISOString().slice(0, 10);
+  document.getElementById('date-start').value = today;
+  document.getElementById('date-end').value   = today;
+  document.getElementById('date-base').value  = today;
+})();
+</script>
+</body>
+</html>
